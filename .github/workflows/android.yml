@@ -110,10 +110,10 @@ jobs:
           gh release create "${{ github.ref_name }}" \
             "app/build/outputs/apk/release/WebShelf-${{ github.ref_name }}.apk" \
             --title "WebShelf ${{ github.ref_name }}" \
-            --notes "WebShelf 1.0.0, the first release.
+            --notes "WebShelf 1.0.1, a speed and size tune-up.
 
-            A local-first library for web apps and offline HTML projects. Includes the WebShelf logo, a splash screen, and a Settings menu with an About page.
+            Imports, project deletion, and the Settings storage calculation now run in the background instead of freezing the interface, the WebView warms up at launch so the first project opens quicker, and code and resource shrinking make the APK smaller.
 
-            Install: download WebShelf-v1.0.0.apk and install it on your device. This release is signed with the WebShelf release key, so future releases will update over it directly."
+            Install: download WebShelf-v1.0.1.apk and install it on your device. It updates directly over 1.0.0; your library stays as it is. This release is signed with the WebShelf release key, so future releases will update over it directly."
         env:
           GH_TOKEN: ${{ github.token }}

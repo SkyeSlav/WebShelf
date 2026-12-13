@@ -39,7 +39,7 @@ WebShelf is open source under the MIT license. The app has an About page too: op
 
 ## Get the app
 
-The latest stable release is on the [Releases page](https://github.com/SkyeSlav/WebShelf/releases): download `WebShelf-v1.0.0.apk` and install it. Every release is signed with the same WebShelf release key, so future releases update over it directly.
+The latest stable release is on the [Releases page](https://github.com/SkyeSlav/WebShelf/releases): download `WebShelf-v1.0.1.apk` and install it. Every release is signed with the same WebShelf release key, so future releases update over it directly.
 
 If you want the freshest build instead of the latest release, grab the debug APK from GitHub Actions:
 

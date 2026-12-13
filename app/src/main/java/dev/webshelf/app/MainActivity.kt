@@ -39,7 +39,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.Room
 import androidx.webkit.WebViewAssetLoader
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URLEncoder
 
@@ -48,6 +50,11 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent { WebShelfTheme { WebShelfRoot() } }
+        // Pre-warm the WebView provider after the first frame so opening
+        // the first project does not pay Chromium's startup cost.
+        window.decorView.post {
+            runCatching { WebView(applicationContext).destroy() }
+        }
     }
 }
 
@@ -338,7 +345,9 @@ private fun SettingsScreen(appCount: Int, onBack: () -> Unit, onAbout: () -> Uni
     val context = LocalContext.current
     var storageText by remember { mutableStateOf("Calculating…") }
     LaunchedEffect(Unit) {
-        storageText = formatStorageUsed(File(context.filesDir, "webapps"))
+        storageText = withContext(Dispatchers.IO) {
+            formatStorageUsed(File(context.filesDir, "webapps"))
+        }
     }
     Scaffold(
         topBar = {
