@@ -33,6 +33,8 @@ WebShelf is open source under the MIT license. The app has an About page too: op
 - Categorize, search, rename and remove library entries.
 - Run local projects through AndroidX WebKit's `WebViewAssetLoader`, using a unique HTTPS origin per local app.
 - Adaptive light/dark Material 3 appearance based on the Android system theme.
+- Adaptive launcher icon with a monochrome layer for Android themed icons.
+- Imports, project deletion and storage checks run in the background, so the library stays responsive while files copy.
 - Splash screen with the WebShelf logo.
 - Settings menu with an About page (version, source code, license).
 - Room database for library metadata; imported files stay in app-private storage.

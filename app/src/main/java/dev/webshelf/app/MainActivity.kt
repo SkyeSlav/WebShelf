@@ -413,7 +413,7 @@ private fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Surface(
                 shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF0F766E),
+                color = Color(0xFF161C2B),
                 modifier = Modifier.size(96.dp)
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
