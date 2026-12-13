@@ -27,6 +27,9 @@ interface WebAppDao {
     @Query("SELECT * FROM web_apps ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<WebApp>>
 
+    @Query("SELECT * FROM web_apps ORDER BY name COLLATE NOCASE")
+    suspend fun getAll(): List<WebApp>
+
     @Upsert
     suspend fun upsert(app: WebApp)
 

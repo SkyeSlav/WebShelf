@@ -44,6 +44,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,7 +120,7 @@ private fun WebShelfRoot() {
     if (showAbout) {
         AboutScreen(onBack = { showAbout = false })
     } else if (showSettings) {
-        SettingsScreen(appCount = apps.size, onBack = { showSettings = false },
+        SettingsScreen(appCount = apps.size, db = db, onBack = { showSettings = false },
             onAbout = { showAbout = true })
     } else if (selected != null) {
         AppRunnerScreen(app = selected!!, importer = importer, onBack = { selected = null })
@@ -341,15 +344,52 @@ private fun EditAppDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(appCount: Int, onBack: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsScreen(appCount: Int, db: LibraryDatabase, onBack: () -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val backup = remember { BackupManager(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(message) { message?.let { snackbarHostState.showSnackbar(it); message = null } }
+    var busy by remember { mutableStateOf<String?>(null) }
     var storageText by remember { mutableStateOf("Calculating…") }
     LaunchedEffect(Unit) {
         storageText = withContext(Dispatchers.IO) {
             formatStorageUsed(File(context.filesDir, "webapps"))
         }
     }
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = "Exporting backup…"
+                runCatching { backup.exportBackup(uri, db.webAppDao().getAll()) }
+                    .onSuccess { message = "Backup exported" }
+                    .onFailure { message = it.message ?: "Export failed" }
+                busy = null
+            }
+        }
+    }
+    val restorePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = "Restoring backup…"
+                runCatching { backup.restoreBackup(uri, db.webAppDao()) }
+                    .onSuccess { result ->
+                        message = buildString {
+                            append("Restored ${result.added} apps")
+                            if (result.skipped > 0) append(", ${result.skipped} already in library")
+                            if (result.failed > 0) append(", ${result.failed} failed")
+                        }
+                    }
+                    .onFailure { message = it.message ?: "Restore failed" }
+                busy = null
+            }
+        }
+    }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
@@ -379,6 +419,38 @@ private fun SettingsScreen(appCount: Int, onBack: () -> Unit, onAbout: () -> Uni
                 supportingContent = { Text("Follows your system setting") },
                 leadingContent = { Icon(Icons.Default.DarkMode, null) }
             )
+            Spacer(Modifier.height(12.dp))
+            Text("Backup", style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary)
+            ListItem(
+                headlineContent = { Text("Export backup") },
+                supportingContent = { Text("Save your whole library to one ZIP file") },
+                leadingContent = { Icon(Icons.Default.Backup, null) },
+                modifier = Modifier.clickable(enabled = busy == null) {
+                    val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+                    exportPicker.launch("webshelf-backup-$stamp.zip")
+                }
+            )
+            ListItem(
+                headlineContent = { Text("Restore backup") },
+                supportingContent = {
+                    Text("Merge a backup into this library; existing apps are kept")
+                },
+                leadingContent = { Icon(Icons.Default.Restore, null) },
+                modifier = Modifier.clickable(enabled = busy == null) {
+                    restorePicker.launch(arrayOf("application/zip", "*/*"))
+                }
+            )
+            busy?.let { label ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             Spacer(Modifier.height(12.dp))
             Text("About", style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary)
