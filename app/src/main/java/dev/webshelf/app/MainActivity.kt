@@ -1,8 +1,13 @@
 package dev.webshelf.app
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -12,6 +17,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -29,6 +35,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -330,27 +338,48 @@ private fun WebShelfRoot() {
 
 @Composable
 private fun AppCard(app: WebApp, onClick: () -> Unit, onLongClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.height(150.dp)) {
-        Box(Modifier.fillMaxSize().padding(14.dp)) {
-            Column(Modifier.fillMaxWidth()) {
-                Surface(shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(48.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(if (app.kind == "LOCAL") Icons.Default.Code else Icons.Default.Language,
-                            null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+    val context = LocalContext.current
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, app.id) {
+        value = ThumbnailManager(context).load(app.id)
+    }
+    ElevatedCard(onClick = onClick, modifier = Modifier.height(168.dp)) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                val thumb = thumbnail
+                if (thumb != null) {
+                    Image(
+                        bitmap = thumb,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth().height(84.dp),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().height(84.dp).padding(14.dp)) {
+                        Surface(shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(48.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(if (app.kind == "LOCAL") Icons.Default.Code
+                                    else Icons.Default.Language,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(app.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(app.category, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(app.name, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(app.category, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
-            IconButton(onClick = onLongClick, modifier = Modifier.align(Alignment.TopEnd).size(30.dp)) {
+            IconButton(onClick = onLongClick,
+                modifier = Modifier.align(Alignment.TopEnd).size(30.dp)) {
                 Icon(Icons.Default.MoreVert, "App options", Modifier.size(18.dp))
             }
             Text(if (app.kind == "LOCAL") "OFFLINE" else "ONLINE",
-                modifier = Modifier.align(Alignment.BottomEnd),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary)
         }
@@ -609,8 +638,29 @@ private fun formatStorageUsed(root: File): String {
 @Composable
 private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val thumbnails = remember { ThumbnailManager(context) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var title by remember { mutableStateOf(app.name) }
+    var captured by remember(app.id) { mutableStateOf(false) }
+    fun captureThumbnail(view: WebView) {
+        val activity = context as? ComponentActivity ?: return
+        if (view.width <= 0 || view.height <= 0) return
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        val location = IntArray(2)
+        view.getLocationInWindow(location)
+        val rect = Rect(location[0], location[1],
+            location[0] + view.width, location[1] + view.height)
+        runCatching {
+            PixelCopy.request(activity.window, rect, bitmap, { result ->
+                if (result == PixelCopy.SUCCESS) {
+                    scope.launch { runCatching { thumbnails.save(app.id, bitmap) } }
+                } else {
+                    bitmap.recycle()
+                }
+            }, Handler(Looper.getMainLooper()))
+        }.onFailure { bitmap.recycle() }
+    }
     BackHandler {
         if (webView?.canGoBack() == true) webView?.goBack() else onBack()
     }
@@ -655,6 +705,12 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
                     webChromeClient = object : WebChromeClient() {
                         override fun onReceivedTitle(view: WebView?, pageTitle: String?) {
                             if (!pageTitle.isNullOrBlank()) title = pageTitle
+                        }
+                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                            if (newProgress == 100 && !captured && view != null) {
+                                captured = true
+                                view.postDelayed({ captureThumbnail(view) }, 700)
+                            }
                         }
                     }
                     if (app.kind == "LOCAL") {

@@ -111,6 +111,7 @@ class ImportManager(private val context: Context) {
     suspend fun deleteLocal(app: WebApp) {
         withContext(Dispatchers.IO) {
             if (app.kind == "LOCAL") File(root, app.id).deleteRecursively()
+            File(File(context.filesDir, "thumbs"), "${app.id}.png").delete()
         }
     }
 
