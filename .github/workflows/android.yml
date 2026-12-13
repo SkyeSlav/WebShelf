@@ -110,10 +110,10 @@ jobs:
           gh release create "${{ github.ref_name }}" \
             "app/build/outputs/apk/release/WebShelf-${{ github.ref_name }}.apk" \
             --title "WebShelf ${{ github.ref_name }}" \
-            --notes "WebShelf 1.0.1, a speed and size tune-up.
+            --notes "WebShelf 1.0.2: backup, thumbnails, import progress, and a new icon.
 
-            Imports, project deletion, and the Settings storage calculation now run in the background instead of freezing the interface, the WebView warms up at launch so the first project opens quicker, and code and resource shrinking make the APK smaller.
+            Export your whole library to one ZIP backup from Settings and restore it later with a merge that never overwrites existing apps. Library cards now show a thumbnail captured when each app finishes loading. Imports show a progress banner and warn when an app with the same name already exists, with replace, keep both, or cancel. The launcher icon is new too: a browser window shelved between books, with themed-icon support.
 
-            Install: download WebShelf-v1.0.1.apk and install it on your device. It updates directly over 1.0.0; your library stays as it is. This release is signed with the WebShelf release key, so future releases will update over it directly."
+            Install: download WebShelf-v1.0.2.apk and install it on your device. It updates directly over 1.0.1; your library stays as it is. This release is signed with the WebShelf release key, so future releases will update over it directly."
         env:
           GH_TOKEN: ${{ github.token }}

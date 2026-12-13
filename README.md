@@ -31,6 +31,9 @@ WebShelf is open source under the MIT license. The app has an About page too: op
 - Import a project folder through Android's Storage Access Framework.
 - Add online web apps by URL.
 - Categorize, search, rename and remove library entries.
+- Per-app card thumbnails captured when an app finishes loading.
+- Whole-library backup export and merge restore from Settings.
+- Import progress banner and duplicate name detection (replace, keep both, or cancel).
 - Run local projects through AndroidX WebKit's `WebViewAssetLoader`, using a unique HTTPS origin per local app.
 - Adaptive light/dark Material 3 appearance based on the Android system theme.
 - Adaptive launcher icon with a monochrome layer for Android themed icons.
@@ -41,7 +44,7 @@ WebShelf is open source under the MIT license. The app has an About page too: op
 
 ## Get the app
 
-The latest stable release is on the [Releases page](https://github.com/SkyeSlav/WebShelf/releases): download `WebShelf-v1.0.1.apk` and install it. Every release is signed with the same WebShelf release key, so future releases update over it directly.
+The latest stable release is on the [Releases page](https://github.com/SkyeSlav/WebShelf/releases): download `WebShelf-v1.0.2.apk` and install it. Every release is signed with the same WebShelf release key, so future releases update over it directly.
 
 If you want the freshest build instead of the latest release, grab the debug APK from GitHub Actions:
 
@@ -84,12 +87,9 @@ The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Jetpack Compose, Ro
 
 ## Roadmap
 
-- Per-app icons / thumbnails.
 - Edit categories and bulk organization.
 - Per-app WebView profiles for online apps.
-- Export/import a complete WebShelf backup.
 - Better handling of nested project roots and multiple HTML entry points.
-- Import progress, storage usage and duplicate detection.
 - Automated tests.
 
 ## License
