@@ -88,28 +88,48 @@ private fun WebShelfRoot() {
     var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
 
+    var importing by remember { mutableStateOf<String?>(null) }
+    var pendingImport by remember { mutableStateOf<PendingImport?>(null) }
+
+    fun runImport(uri: Uri, displayName: String, isFolder: Boolean, replace: WebApp?) {
+        scope.launch {
+            importing = displayName
+            runCatching {
+                if (replace != null) {
+                    db.webAppDao().delete(replace)
+                    importer.deleteLocal(replace)
+                }
+                val app = if (isFolder) importer.importFolder(uri, displayName, "Uncategorized")
+                    else importer.importFile(uri, displayName, "Uncategorized")
+                db.webAppDao().upsert(app)
+                app
+            }.onSuccess { message = "Added ${it.name}" }
+                .onFailure { message = it.message ?: "Import failed" }
+            importing = null
+        }
+    }
+
+    fun startImport(uri: Uri, displayName: String, isFolder: Boolean) {
+        val candidate = if (isFolder) displayName
+            else File(displayName).name.substringBeforeLast('.', File(displayName).name)
+        val existing = apps.firstOrNull { it.name.equals(candidate, ignoreCase = true) }
+        if (existing != null) {
+            pendingImport = PendingImport(uri, displayName, candidate, isFolder, existing)
+        } else {
+            runImport(uri, displayName, isFolder, null)
+        }
+    }
+
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            scope.launch {
-                runCatching {
-                    val name = queryDisplayName(context, uri) ?: "Imported.html"
-                    importer.importFile(uri, name, "Uncategorized").also { db.webAppDao().upsert(it) }
-                }.onSuccess { message = "Added ${it.name}" }
-                    .onFailure { message = it.message ?: "Import failed" }
-            }
+            startImport(uri, queryDisplayName(context, uri) ?: "Imported.html", isFolder = false)
         }
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            scope.launch {
-                runCatching {
-                    val name = DocumentName.from(context, uri)
-                    importer.importFolder(uri, name, "Uncategorized").also { db.webAppDao().upsert(it) }
-                }.onSuccess { message = "Added ${it.name}" }
-                    .onFailure { message = it.message ?: "Folder import failed" }
-            }
+            startImport(uri, DocumentName.from(context, uri), isFolder = true)
         }
     }
 
@@ -139,14 +159,14 @@ private fun WebShelfRoot() {
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
-                        IconButton(onClick = { showAdd = true }) {
+                        IconButton(onClick = { showAdd = true }, enabled = importing == null) {
                             Icon(Icons.Default.Add, contentDescription = "Add app")
                         }
                     }
                 )
             },
             floatingActionButton = {
-                FloatingActionButton(onClick = { showAdd = true }) {
+                FloatingActionButton(onClick = { if (importing == null) showAdd = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Add to library")
                 }
             },
@@ -169,6 +189,24 @@ private fun WebShelfRoot() {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                importing?.let { label ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Importing $label…",
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 val visible = apps.filter {
                     (category == "All" || it.category == category) &&
                     (it.name.contains(search, true) || it.category.contains(search, true))
@@ -260,6 +298,33 @@ private fun WebShelfRoot() {
                 message = "Removed ${app.name}"
             }
         })
+    }
+
+    pendingImport?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Already in your library") },
+            text = {
+                Text("An app named \"${pending.candidateName}\" already exists. " +
+                    "Keep both, or replace the existing one?")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingImport = null
+                    runImport(pending.uri, pending.displayName, pending.isFolder,
+                        pending.existing)
+                }) { Text("Replace") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        pendingImport = null
+                        runImport(pending.uri, pending.displayName, pending.isFolder, null)
+                    }) { Text("Keep both") }
+                    TextButton(onClick = { pendingImport = null }) { Text("Cancel") }
+                }
+            }
+        )
     }
 }
 
@@ -630,6 +695,14 @@ private fun queryDisplayName(context: android.content.Context, uri: Uri): String
     }
     return uri.lastPathSegment
 }
+
+private data class PendingImport(
+    val uri: Uri,
+    val displayName: String,
+    val candidateName: String,
+    val isFolder: Boolean,
+    val existing: WebApp
+)
 
 private object DocumentName {
     fun from(context: android.content.Context, uri: Uri): String =
