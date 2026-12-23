@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -50,6 +51,7 @@ import androidx.webkit.WebViewAssetLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -711,7 +713,7 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
                             val uri = request?.url ?: return false
                             return if (app.kind == "ONLINE" &&
                                 (uri.scheme == "http" || uri.scheme == "https")) false
-                            else if (app.kind == "LOCAL" && uri.host == "app-${app.id}.local") false
+                            else if (app.kind == "LOCAL" && uri.host == "app-${app.id}.invalid") false
                             else true
                         }
                     }
@@ -729,18 +731,26 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
                     if (app.kind == "LOCAL") {
                         val appDir = importer.localDirectory(app)
                         val loader = WebViewAssetLoader.Builder()
-                            .setDomain("app-${app.id}.local")
-                            .addPathHandler("/appassets/", WebViewAssetLoader.InternalStoragePathHandler(ctx, appDir))
+                            .setDomain("app-${app.id}.invalid")
+                            .addPathHandler("/", WebViewAssetLoader.InternalStoragePathHandler(ctx, appDir))
                             .build()
                         webViewClient = object : WebViewClient() {
-                            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) =
-                                loader.shouldInterceptRequest(request?.url ?: Uri.EMPTY)
+                            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                                val url = request?.url ?: Uri.EMPTY
+                                val response = loader.shouldInterceptRequest(url)
+                                return if (url.host == "app-${app.id}.invalid") {
+                                    response ?: WebResourceResponse(
+                                        "text/plain", "UTF-8", 404, "Not Found",
+                                        emptyMap(), ByteArrayInputStream(ByteArray(0))
+                                    )
+                                } else response
+                            }
                             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                 val uri = request?.url ?: return false
-                                return uri.host != "app-${app.id}.local"
+                                return uri.host != "app-${app.id}.invalid"
                             }
                         }
-                        loadUrl("https://app-${app.id}.local/appassets/${encodePath(app.location)}")
+                        loadUrl("https://app-${app.id}.invalid/${encodePath(app.location)}")
                     } else {
                         loadUrl(app.location)
                     }
