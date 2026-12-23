@@ -85,6 +85,10 @@ The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Jetpack Compose, Ro
 - External links from local projects are not silently loaded inside the local app origin.
 - This is an initial functional foundation, not yet a release-hardened product. Test projects with different asset paths, service workers, WASM, large files and browser APIs before relying on them.
 
+## Backup
+
+Cloud Auto Backup keeps the library database and settings because of the 25 MB quota. Imported project files and thumbnails are excluded from cloud backup. Device-to-device transfer includes the full library. The in-app ZIP export in Settings remains the full-library backup path.
+
 ## Roadmap
 
 - Edit categories and bulk organization.
