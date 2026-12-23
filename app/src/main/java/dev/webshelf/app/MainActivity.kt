@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -45,6 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.Room
 import androidx.webkit.WebViewAssetLoader
@@ -658,6 +662,18 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
     var webView by remember { mutableStateOf<WebView?>(null) }
     var title by remember { mutableStateOf(app.name) }
     var captured by remember(app.id) { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> webView?.onPause()
+                Lifecycle.Event.ON_RESUME -> webView?.onResume()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     fun captureThumbnail(view: WebView) {
         val activity = context as? ComponentActivity ?: return
         if (view.width <= 0 || view.height <= 0) return
@@ -765,7 +781,17 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
                         }
                     }
                 },
-                update = { }
+                update = { },
+                onRelease = { view ->
+                    view.stopLoading()
+                    view.loadUrl("about:blank")
+                    view.clearHistory()
+                    view.webChromeClient = null
+                    view.webViewClient = WebViewClient()
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    view.destroy()
+                    if (webView === view) webView = null
+                }
             )
         }
     }
