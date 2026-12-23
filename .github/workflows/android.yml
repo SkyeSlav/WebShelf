@@ -110,10 +110,10 @@ jobs:
           gh release create "${{ github.ref_name }}" \
             "app/build/outputs/apk/release/WebShelf-${{ github.ref_name }}.apk" \
             --title "WebShelf ${{ github.ref_name }}" \
-            --notes "WebShelf 1.0.2: backup, thumbnails, import progress, and a new icon.
+            --notes "WebShelf 1.0.3: audit fixes for import safety, local origins, restore validation, WebView cleanup, and backup rules.
 
-            Export your whole library to one ZIP backup from Settings and restore it later with a merge that never overwrites existing apps. Library cards now show a thumbnail captured when each app finishes loading. Imports show a progress banner and warn when an app with the same name already exists, with replace, keep both, or cancel. The launcher icon is new too: a browser window shelved between books, with themed-icon support.
+            Replacing an app on import no longer deletes the original first, so a failed import leaves your existing app untouched. Local projects now run on a non-resolving per-app origin (app-<id>.invalid instead of app-<id>.local) and unmatched paths are answered locally instead of falling through to the network; note that web storage saved under the old origin does not carry over. Backup restore now validates stored locations, and the runner refuses invalid online addresses. Leaving an app destroys its WebView. Cloud Auto Backup now keeps only the library database and settings, because imported projects could exceed the 25 MB quota and silently skip the whole backup; device-to-device transfer still includes the full library, and the in-app ZIP export remains the full-library backup path.
 
-            Install: download WebShelf-v1.0.2.apk and install it on your device. It updates directly over 1.0.1; your library stays as it is. This release is signed with the WebShelf release key, so future releases will update over it directly."
+            Install: download WebShelf-v1.0.3.apk and install it on your device. It updates directly over 1.0.2; your library stays as it is. This release is signed with the WebShelf release key, so future releases will update over it directly."
         env:
           GH_TOKEN: ${{ github.token }}

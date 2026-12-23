@@ -44,7 +44,7 @@ WebShelf is open source under the MIT license. The app has an About page too: op
 
 ## Get the app
 
-The latest stable release is on the [Releases page](https://github.com/SkyeSlav/WebShelf/releases): download `WebShelf-v1.0.2.apk` and install it. Every release is signed with the same WebShelf release key, so future releases update over it directly.
+The latest stable release is on the [Releases page](https://github.com/SkyeSlav/WebShelf/releases): download `WebShelf-v1.0.3.apk` and install it. Every release is signed with the same WebShelf release key, so future releases update over it directly.
 
 If you want the freshest build instead of the latest release, grab the debug APK from GitHub Actions:
 
@@ -77,12 +77,13 @@ The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Jetpack Compose, Ro
 
 ## Security and compatibility notes
 
-- Local projects are served from a unique HTTPS origin (`app-<id>.local`) through `WebViewAssetLoader`. This supports relative assets and browser APIs that require a secure context.
+- Local projects are served from a unique HTTPS origin (`app-<id>.invalid`) through `WebViewAssetLoader`. This supports relative assets and browser APIs that require a secure context.
 - File URL access and content URL access are disabled in WebView.
 - Local projects can still execute JavaScript. Only import HTML/ZIP projects you trust.
 - Online web apps require an internet connection.
 - The first version does not provide per-app isolated WebView cookies/storage for online sites. WebView's browser data store is shared by the app process.
 - External links from local projects are not silently loaded inside the local app origin.
+- Version 1.0.3 fixes five audit findings: replace import keeps the original until the new import succeeds, local origins moved from `app-<id>.local` to the non-resolving `app-<id>.invalid` with unmatched paths answered 404 (web storage saved under the old origin does not carry over), backup restore validates stored locations, the runner WebView is destroyed on exit, and explicit Auto Backup rules keep imported projects out of cloud backup.
 - This is an initial functional foundation, not yet a release-hardened product. Test projects with different asset paths, service workers, WASM, large files and browser APIs before relying on them.
 
 ## Backup
