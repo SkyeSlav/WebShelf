@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+reviews:
+  profile: "chill"
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_pause_after_reviewed_commits: 2
+  path_filters:
+    - "!gradle/wrapper/gradle-wrapper.jar"
+    - "!**/*.png"
+    - "!**/*.webp"
+  path_instructions:
+    - path: "**/*.kt"
+      instructions: |
+        WebShelf is a local-first Android app written in Kotlin with Jetpack
+        Compose, Room, and WebView. Prioritize correctness over style.
+        Flag main-thread disk or network IO, coroutine scope and lifecycle
+        leaks, swallowed exceptions that hide data loss, and Compose state
+        bugs. Do not nitpick formatting or naming.
+    - path: "**/ImportManager.kt"
+      instructions: |
+        This file imports user-supplied HTML, ZIP, and folder projects.
+        Flag path traversal and zip-slip, unbounded extraction, overwriting
+        existing projects, duplicate-name handling mistakes, and partial
+        imports that are not cleaned up on failure.
+    - path: "**/BackupManager.kt"
+      instructions: |
+        This file exports and restores user backups. Flag restore paths that
+        can write outside the app directory, merge logic that overwrites or
+        duplicates existing projects, and any change that could lose user
+        data on a malformed or interrupted backup.
+    - path: "**/MainActivity.kt"
+      instructions: |
+        This file hosts the WebView. Each local project must stay isolated
+        on its own origin through WebViewAssetLoader. Flag WebView settings
+        that widen file or content access, JavaScript bridges exposed to
+        untrusted pages, intent or deep-link handling that loads arbitrary
+        URLs or files, and permission grants broader than the feature needs.
+    - path: "**/LibraryDatabase.kt"
+      instructions: |
+        This file defines the Room database. Any schema change needs a
+        migration path from the previous version. Flag destructive migration
+        fallbacks and entity changes that would drop or corrupt the user's
+        existing library on update.
+chat:
+  auto_reply: true
