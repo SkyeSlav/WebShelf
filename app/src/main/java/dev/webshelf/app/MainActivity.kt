@@ -103,14 +103,27 @@ private fun WebShelfRoot() {
         scope.launch {
             importing = displayName
             runCatching {
-                if (replace != null) {
-                    db.webAppDao().delete(replace)
-                    importer.deleteLocal(replace)
+                var imported: WebApp? = null
+                var upserted = false
+                try {
+                    val app = if (isFolder) importer.importFolder(uri, displayName, "Uncategorized")
+                        else importer.importFile(uri, displayName, "Uncategorized")
+                    imported = app
+                    db.webAppDao().upsert(app)
+                    upserted = true
+                    if (replace != null) {
+                        runCatching {
+                            db.webAppDao().delete(replace)
+                            importer.deleteLocal(replace)
+                        }
+                    }
+                    app
+                } catch (t: Throwable) {
+                    if (imported != null && !upserted) {
+                        runCatching { importer.deleteLocal(imported) }
+                    }
+                    throw t
                 }
-                val app = if (isFolder) importer.importFolder(uri, displayName, "Uncategorized")
-                    else importer.importFile(uri, displayName, "Uncategorized")
-                db.webAppDao().upsert(app)
-                app
             }.onSuccess { message = "Added ${it.name}" }
                 .onFailure { message = it.message ?: "Import failed" }
             importing = null
