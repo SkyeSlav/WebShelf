@@ -679,6 +679,7 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
     BackHandler {
         if (webView?.canGoBack() == true) webView?.goBack() else onBack()
     }
+    val invalidOnlineAddress = app.kind == "ONLINE" && !isValidOnlineWebAddress(app.location)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -696,68 +697,77 @@ private fun AppRunnerScreen(app: WebApp, importer: ImportManager, onBack: () -> 
             )
         }
     ) { padding ->
-        AndroidView(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    webView = this
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.databaseEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.setSupportMultipleWindows(false)
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                            val uri = request?.url ?: return false
-                            return if (app.kind == "ONLINE" &&
-                                (uri.scheme == "http" || uri.scheme == "https")) false
-                            else if (app.kind == "LOCAL" && uri.host == "app-${app.id}.invalid") false
-                            else true
-                        }
-                    }
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onReceivedTitle(view: WebView?, pageTitle: String?) {
-                            if (!pageTitle.isNullOrBlank()) title = pageTitle
-                        }
-                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                            if (newProgress == 100 && !captured && view != null) {
-                                captured = true
-                                view.postDelayed({ captureThumbnail(view) }, 700)
-                            }
-                        }
-                    }
-                    if (app.kind == "LOCAL") {
-                        val appDir = importer.localDirectory(app)
-                        val loader = WebViewAssetLoader.Builder()
-                            .setDomain("app-${app.id}.invalid")
-                            .addPathHandler("/", WebViewAssetLoader.InternalStoragePathHandler(ctx, appDir))
-                            .build()
+        if (invalidOnlineAddress) {
+            Box(
+                Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("The stored address is not a valid web address.")
+            }
+        } else {
+            AndroidView(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        webView = this
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.javaScriptCanOpenWindowsAutomatically = false
+                        settings.setSupportMultipleWindows(false)
                         webViewClient = object : WebViewClient() {
-                            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                                val url = request?.url ?: Uri.EMPTY
-                                val response = loader.shouldInterceptRequest(url)
-                                return if (url.host == "app-${app.id}.invalid") {
-                                    response ?: WebResourceResponse(
-                                        "text/plain", "UTF-8", 404, "Not Found",
-                                        emptyMap(), ByteArrayInputStream(ByteArray(0))
-                                    )
-                                } else response
-                            }
                             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                 val uri = request?.url ?: return false
-                                return uri.host != "app-${app.id}.invalid"
+                                return if (app.kind == "ONLINE" &&
+                                    (uri.scheme == "http" || uri.scheme == "https")) false
+                                else if (app.kind == "LOCAL" && uri.host == "app-${app.id}.invalid") false
+                                else true
                             }
                         }
-                        loadUrl("https://app-${app.id}.invalid/${encodePath(app.location)}")
-                    } else {
-                        loadUrl(app.location)
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onReceivedTitle(view: WebView?, pageTitle: String?) {
+                                if (!pageTitle.isNullOrBlank()) title = pageTitle
+                            }
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                if (newProgress == 100 && !captured && view != null) {
+                                    captured = true
+                                    view.postDelayed({ captureThumbnail(view) }, 700)
+                                }
+                            }
+                        }
+                        if (app.kind == "LOCAL") {
+                            val appDir = importer.localDirectory(app)
+                            val loader = WebViewAssetLoader.Builder()
+                                .setDomain("app-${app.id}.invalid")
+                                .addPathHandler("/", WebViewAssetLoader.InternalStoragePathHandler(ctx, appDir))
+                                .build()
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                                    val url = request?.url ?: Uri.EMPTY
+                                    val response = loader.shouldInterceptRequest(url)
+                                    return if (url.host == "app-${app.id}.invalid") {
+                                        response ?: WebResourceResponse(
+                                            "text/plain", "UTF-8", 404, "Not Found",
+                                            emptyMap(), ByteArrayInputStream(ByteArray(0))
+                                        )
+                                    } else response
+                                }
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                    val uri = request?.url ?: return false
+                                    return uri.host != "app-${app.id}.invalid"
+                                }
+                            }
+                            loadUrl("https://app-${app.id}.invalid/${encodePath(app.location)}")
+                        } else if (isValidOnlineWebAddress(app.location)) {
+                            loadUrl(app.location)
+                        }
                     }
-                }
-            },
-            update = { }
-        )
+                },
+                update = { }
+            )
+        }
     }
 }
 

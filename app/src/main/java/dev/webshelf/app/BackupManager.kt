@@ -146,10 +146,18 @@ class BackupManager(private val context: Context) {
                             "Unknown app kind in backup."
                         }
                         require(app.location.isNotBlank()) { "Missing app location." }
+                        if (app.kind == "ONLINE") {
+                            require(isValidOnlineWebAddress(app.location)) {
+                                "Invalid online app location in backup."
+                            }
+                        }
                         if (app.kind == "LOCAL") {
                             val staged = File(staging, "apps/${app.id}")
                             require(staged.isDirectory) {
                                 "Backup is missing files for ${app.name}."
+                            }
+                            require(isSafeLocalBackupLocation(app.location, staged)) {
+                                "Invalid local app location in backup."
                             }
                             val destination = File(webappsRoot, app.id)
                             if (destination.exists()) destination.deleteRecursively()
@@ -178,4 +186,21 @@ class BackupManager(private val context: Context) {
         const val MAX_RESTORE_BYTES = 2L * 1024L * 1024L * 1024L
         val ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9-]*")
     }
+}
+
+internal fun isValidOnlineWebAddress(location: String): Boolean {
+    val uri = Uri.parse(location)
+    val scheme = uri.scheme?.lowercase()
+    return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
+}
+
+private fun isSafeLocalBackupLocation(location: String, stagedAppDir: File): Boolean {
+    if (location.startsWith("/") || location.startsWith("\\")) return false
+    if ('\\' in location) return false
+    if (File(location).isAbsolute) return false
+    if (location.split('/').any { it == ".." }) return false
+    val root = stagedAppDir.canonicalFile
+    val resolved = File(root, location).canonicalFile
+    if (!resolved.path.startsWith(root.path + File.separator)) return false
+    return resolved.isFile
 }
